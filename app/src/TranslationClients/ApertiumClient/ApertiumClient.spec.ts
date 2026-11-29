@@ -5,6 +5,7 @@ import { ApertiumClient } from './ApertiumClient.ts';
 const pairs = [
   { sourceLanguage: 'it', targetLanguage: 'spa' },
   { sourceLanguage: 'eng', targetLanguage: 'spa' },
+  { sourceLanguage: 'eng_US', targetLanguage: 'spa' },
   { sourceLanguage: 'spa', targetLanguage: 'eng' },
   { sourceLanguage: 'spa', targetLanguage: 'it' }
 ];
@@ -39,7 +40,7 @@ describe('ApertiumClient', () => {
             throw new Error(LANG_NAME_ERR);
           }
 
-          return Promise.resolve(new Response(JSON.stringify({ responseData: langNames })));
+          return Promise.resolve(new Response(JSON.stringify(langNames)));
         }
 
         return Promise.reject('No know path given');
@@ -55,24 +56,45 @@ describe('ApertiumClient', () => {
         [
           {
             code: 'it',
-            name: undefined,
+            name: 'Italian',
             targets: ['spa']
           },
           {
             code: 'eng',
-            name: undefined,
+            name: 'English',
+            targets: ['spa']
+          },
+          {
+            code: 'eng_US',
+            name: 'English',
             targets: ['spa']
           },
           {
             code: 'spa',
-            name: undefined,
+            name: 'Spanish',
             targets: [
-              'it',
-              'eng'
+              'eng',
+              'it'
             ]
           }
         ]
       );
+    });
+
+    it('should still hydrate names if the names response is wrapped in responseData', async () => {
+      globalThis.fetch = vi.fn((input: RequestInfo | URL): Promise<Response> => {
+        if ((input as string).includes('listLanguageNames')) {
+          return Promise.resolve(new Response(JSON.stringify({ responseData: langNames })));
+        }
+
+        return Promise.resolve(new Response(JSON.stringify({ responseData: pairs })));
+      });
+
+      const langs = await apyClient.getLanguages();
+
+      expect(langs.find((l) => l.code === 'eng')?.name).toBe('English');
+      expect(langs.find((l) => l.code === 'eng_US')?.name).toBe('English');
+      expect(langs.find((l) => l.code === 'spa')?.name).toBe('Spanish');
     });
 
     it('should throw an UpstreamError in language codes cannot be retrieved', async () => {

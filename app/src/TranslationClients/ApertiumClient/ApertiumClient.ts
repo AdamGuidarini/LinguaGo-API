@@ -19,7 +19,7 @@ export class ApertiumClient extends HttpClient implements ITranslator {
    * @param locale Language locale, what language should the language names be in
    * @returns All Apertium languages and codes
    */
-  async getLanguages(locale = 'en'): Promise<ILanguage[]> {
+  async getLanguages(locale = 'eng'): Promise<ILanguage[]> {
     let listPairs: IApertiumLanguageCode[];
     const codes = new Set<string>();
 
@@ -31,23 +31,28 @@ export class ApertiumClient extends HttpClient implements ITranslator {
 
     listPairs.forEach((p) => codes.add(p.sourceLanguage));
 
-    let langNames: IApertiumLanguageNames;
+    let namesResponse: IApertiumLanguageNames | IApertiumResponse<IApertiumLanguageNames>;
 
     try {
-      langNames = await this.get<IApertiumLanguageNames>(
+      namesResponse = await this.get<IApertiumLanguageNames | IApertiumResponse<IApertiumLanguageNames>>(
         `/listLanguageNames?locale=${locale}${codes.size > 0 ? '&languages=' : ''}${Array.from(codes.values()).join('+')}`
       );
     } catch (error) {
       throw UpstreamError.wrap(error, 'Error retrieving language names from Apertium');
     }
 
+    // ScaleMT-style servers wrap every endpoint in responseData; tolerate a plain record too
+    const langNames: IApertiumLanguageNames =
+      (namesResponse as IApertiumResponse<IApertiumLanguageNames>).responseData ?? namesResponse as IApertiumLanguageNames;
+
     return Array.from(codes).map(
       (code) => ({
         code,
-        name: langNames[code],
-        targets: Object.entries(listPairs)
-          .filter((entry) => entry[1].targetLanguage === code)
-          .map((entry) => entry[1].sourceLanguage)
+        // variant codes (e.g. eng_US, cat_pre2017) are not in the names DB — fall back to the base code
+        name: langNames[code] ?? langNames[code.split('_')[0]],
+        targets: listPairs
+          .filter((pair) => pair.sourceLanguage === code)
+          .map((pair) => pair.targetLanguage)
       })
     );
   }

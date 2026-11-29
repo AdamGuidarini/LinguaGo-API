@@ -13,4 +13,6 @@ ENV LANG=C.UTF-8 \
     LC_ALL=C.UTF-8
 
 EXPOSE 2737
-CMD ["apertium-apy", "-p", "2737", "/usr/share/apertium"]
+# -l must be absolute: the default is a relative "langNames.db", which is
+# resolved against the working directory and silently not found.
+CMD ["apertium-apy", "-p", "2737", "-l", "/usr/share/apertium-apy/langNames.db", "/usr/share/apertium"]
