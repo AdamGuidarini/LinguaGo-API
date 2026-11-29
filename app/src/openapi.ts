@@ -171,30 +171,23 @@ export const apiDoc: OpenAPIV3.Document = {
           },
         },
       },
-      TranslationRequest: {
-        type: 'object',
-        required: ['source', 'target', 'text'],
-        properties: {
-          source: { type: 'string', minLength: 1, example: 'en' },
-          target: { type: 'string', minLength: 1, example: 'es' },
-          text: { type: 'string', minLength: 1, example: 'Hello world' },
-        },
-      },
-      // POST /translate body: a TranslationRequest plus the backend to use.
+      // POST /translate body: source/target/text plus the backend to use.
       // `translator` is a plain string here (not the enum) on purpose: an
       // unknown value must reach the route handler so it can return the
       // custom "translator must be one of: ..." message.
+      // additionalProperties: false rejects unknown/typo'd fields. It must
+      // sit on one flat schema: inside an allOf, each branch would only allow
+      // the properties declared in that branch and reject the rest.
       UnifiedTranslationRequest: {
-        allOf: [
-          { $ref: '#/components/schemas/TranslationRequest' },
-          {
-            type: 'object',
-            required: ['translator'],
-            properties: {
-              translator: { type: 'string', example: 'apertium' },
-            },
-          },
-        ],
+        type: 'object',
+        required: ['source', 'target', 'text', 'translator'],
+        additionalProperties: false,
+        properties: {
+          source: { type: 'string', minLength: 1, example: 'en' },
+          target: { type: 'string', minLength: 1, example: 'es' },
+          text: { type: 'string', minLength: 1, maxLength: 5000, example: 'Hello world' },
+          translator: { type: 'string', example: 'apertium' },
+        },
       },
       Translation: {
         type: 'object',
