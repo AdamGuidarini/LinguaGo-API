@@ -21,6 +21,7 @@ export const apiDoc: OpenAPIV3.Document = {
     { name: 'meta', description: 'Service metadata and health' },
     { name: 'translators', description: 'Translation backends' },
     { name: 'translate', description: 'Translation endpoints' },
+    { name: 'languages', description: 'Supported languages per backend' },
   ],
   paths: {
     '/': {
@@ -62,6 +63,41 @@ export const apiDoc: OpenAPIV3.Document = {
                 }
               }
             }
+          }
+        }
+      }
+    },
+    '/languages': {
+      get: {
+        operationId: 'listLanguages',
+        tags: ['languages'],
+        summary: 'Lists the languages and target pairs supported by a backend',
+        parameters: [
+          {
+            name: 'translator',
+            in: 'query',
+            required: true,
+            description: 'Backend whose languages to list',
+            // plain string (not the enum) on purpose: an unknown value must
+            // reach the route handler for the custom "translator must be one
+            // of: ..." message, same as POST /translate's body field
+            schema: { type: 'string', example: 'apertium' }
+          }
+        ],
+        responses: {
+          '200': {
+            description: 'Supported languages and pairs',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'array',
+                  items: { $ref: '#/components/schemas/Language' }
+                }
+              }
+            }
+          },
+          '400': {
+            description: 'Missing or unknown translator'
           }
         }
       }
@@ -115,98 +151,6 @@ export const apiDoc: OpenAPIV3.Document = {
         }
       }
     },
-    '/apertium/translate': {
-      post: {
-        operationId: 'apertium-translate',
-        tags: ['apertium', 'translate'],
-        summary: 'Translates provided text from source to target in Apertium',
-        requestBody: {
-          description: 'Text to translate, source/target languages in Apertium',
-          required: true,
-          content: {
-            'application/json': {
-              schema: { $ref: '#/components/schemas/TranslationRequest' }
-            }
-          }
-        },
-        responses: {
-          '200': {
-            description: 'Translated successfully',
-            content: {
-              'application/json': {
-                schema: { $ref: '#/components/schemas/Translation' }
-              }
-            }
-          }
-        }
-      }
-    },
-    '/apertium/languages': {
-      get: {
-        operationId: 'apertium-languages',
-        tags: ['languages', 'apertium'],
-        summary: 'Retrieves Apertium\'s supported language pairs',
-        responses: {
-          '200': {
-            description: 'Successfully retrieved support language pairs',
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'array',
-                  items: { $ref: '#/components/schemas/Language' }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    '/libretranslate/translate': {
-      post: {
-        operationId: 'libretranslate-translate',
-        tags: ['libretranslate', 'translate'],
-        summary: 'Translates provided text from source to target in libretranslate',
-        requestBody: {
-          description: 'Text to translate, source/target languages in libretranslate',
-          required: true,
-          content: {
-            'application/json': {
-              schema: { $ref: '#/components/schemas/TranslationRequest' }
-            }
-          }
-        },
-        responses: {
-          '200': {
-            description: 'Translated successfully',
-            content: {
-              'application/json': {
-                schema: { $ref: '#/components/schemas/Translation' }
-              }
-            }
-          }
-        }
-      }
-    },
-    '/libretranslate/languages': {
-      get: {
-        operationId: 'libretranslate-languages',
-        tags: ['languages', 'libretranslate'],
-        summary: 'Retrieves LibreTranslate\'s supported language pairs',
-        responses: {
-          '200': {
-            description: 'Successfully retrieved support language pairs',
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'array',
-                  items: { $ref: '#/components/schemas/Language' }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
   },
   components: {
     schemas: {
