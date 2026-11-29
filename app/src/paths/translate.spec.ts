@@ -21,9 +21,25 @@ describe('POST /translate', () => {
   });
 
   it('routes to Apertium when translator is "apertium"', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ responseData: { translatedText: 'hola' } }))
-    );
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input);
+
+      // the pair validator fetches the supported languages before translating
+      if (url.includes('listPairs')) {
+        return Promise.resolve(new Response(JSON.stringify({
+          responseData: [
+            { sourceLanguage: 'eng', targetLanguage: 'spa' },
+            { sourceLanguage: 'spa', targetLanguage: 'eng' }
+          ]
+        })));
+      }
+
+      if (url.includes('listLanguageNames')) {
+        return Promise.resolve(new Response(JSON.stringify({ eng: 'English', spa: 'Spanish' })));
+      }
+
+      return Promise.resolve(new Response(JSON.stringify({ responseData: { translatedText: 'hola' } })));
+    });
     const response = await postUnified({ translator: 'apertium', source: 'eng', target: 'spa', text: 'hello' });
 
     expect(response.status).toBe(200);
@@ -34,13 +50,23 @@ describe('POST /translate', () => {
       result: 'hola',
       translator: 'apertium'
     });
-    expect(String(fetchMock.mock.calls[0][0])).toContain('http://apertium.test/translate');
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('http://apertium.test/translate'))).toBe(true);
   });
 
   it('routes to LibreTranslate when translator is "libretranslate"', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ translatedText: 'hola' }))
-    );
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input);
+
+      // the pair validator fetches the supported languages before translating
+      if (url.includes('/languages')) {
+        return Promise.resolve(new Response(JSON.stringify([
+          { code: 'en', name: 'English', targets: ['es'] },
+          { code: 'es', name: 'Spanish', targets: ['en'] }
+        ])));
+      }
+
+      return Promise.resolve(new Response(JSON.stringify({ translatedText: 'hola' })));
+    });
     const response = await postUnified({ translator: 'libretranslate', source: 'en', target: 'es', text: 'hello' });
 
     expect(response.status).toBe(200);
@@ -53,7 +79,7 @@ describe('POST /translate', () => {
       alternatives: undefined,
       translator: 'libretranslate'
     });
-    expect(String(fetchMock.mock.calls[0][0])).toBe('http://libretranslate.test/translate');
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === 'http://libretranslate.test/translate')).toBe(true);
   });
 
   it.each([
