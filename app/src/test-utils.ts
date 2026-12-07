@@ -25,13 +25,19 @@ export async function startTestServer(): Promise<TestServer> {
   let server!: Server;
   vi.spyOn(express.application, 'listen').mockImplementation(function (this: express.Application) {
     server = createServer(this).listen(0, '127.0.0.1');
+
     return server;
   });
 
   await import('./index.ts');
-  if (!server.listening) await once(server, 'listening');
+  if (!server.listening) {
+    await once(server, 'listening');
+  }
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Server did not bind to a TCP port');
+  if (!address || typeof address === 'string') {
+    throw new Error('Server did not bind to a TCP port');
+  }
+
   return { server, baseUrl: `http://127.0.0.1:${address.port}` };
 }
 
