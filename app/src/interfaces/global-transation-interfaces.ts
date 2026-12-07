@@ -20,5 +20,5 @@ export interface ITranslation {
 
 export interface ITranslator {
     getLanguages: () => Promise<ILanguage[]>;
-    translate: (source: string, target: string, text: string) => Promise<ITranslation>
+    translate: (source: string, target: string, text: string) => Promise<ITranslation>;
 }

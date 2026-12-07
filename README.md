@@ -154,11 +154,8 @@ Memory limits for each container are set in `pod.yaml` under `resources.limits.m
 | `GET /` | Service name and status |
 | `GET /health` | Health check |
 | `GET /translators` | List available translation backends (`apertium`, `libretranslate`) |
-| `POST /translate` | Unified translation — routes to the backend named in `translator` |
-| `GET /apertium/languages` | Apertium languages and pairs |
-| `POST /apertium/translate` | Translate via Apertium |
-| `GET /libretranslate/languages` | LibreTranslate languages |
-| `POST /libretranslate/translate` | Translate via LibreTranslate |
+| `POST /translate` | Translate — routes to the backend named in `translator` |
+| `GET /languages?translator=apertium` | Languages and pairs supported by a backend |
 
 ### API documentation
 
@@ -169,7 +166,7 @@ The API ships an [OpenAPI 3](https://spec.openapis.org/oas/v3.0.3) document (`ap
 | `http://localhost:3000/docs` | Swagger UI (HTML) | Browse and try endpoints in a browser |
 | `http://localhost:3000/api-docs` | OpenAPI 3.0.3 JSON | SDK/client codegen (openapi-generator, kiota, orval, ...) |
 
-With the pod running (`make dev` or `make up`), just open `http://localhost:3000/docs` — every documented operation has a **Try it out** button. The translate endpoints need the `apy`/`lt` containers up (i.e. the full pod); `/`, `/health`, and `/translators` work standalone.
+With the pod running (`make dev` or `make up`), just open `http://localhost:3000/docs` — every documented operation has a **Try it out** button. `/translate` and `/languages` need the `apy`/`lt` containers up (i.e. the full pod); `/`, `/health`, and `/translators` work standalone.
 
 To view the UI without Podman, the server only needs the env vars to be set (upstreams are contacted only when a translate endpoint is called):
 
@@ -180,9 +177,9 @@ APY_URL=http://localhost:2737 LT_URL=http://localhost:5000 LT_KEY=dummy PORT=300
 # then open http://localhost:3000/docs
 ```
 
-To document a new endpoint: add a path entry in `app/src/openapi.ts` and a route file under `app/src/paths/` matching the URL path (`paths/apertium/translate.ts` → `/apertium/translate`). Request bodies that violate the schema are rejected with HTTP 400 automatically.
+To document a new endpoint: add a path entry in `app/src/openapi.ts` and a route file under `app/src/paths/` matching the URL path (`paths/translate.ts` → `/translate`). Request bodies that violate the schema are rejected with HTTP 400 automatically.
 
-### Unified translation
+### Translation
 
 `POST /translate` accepts a JSON body with non-empty `source`, `target`, `text`
 strings and a `translator` field naming the backend:
@@ -194,11 +191,10 @@ curl -X POST http://localhost:3000/translate \
 ```
 
 `source` may be `"auto"` for LibreTranslate to detect the language.
-Language pairs depend on the chosen backend. Invalid request fields return
-HTTP 400; an upstream translation failure returns HTTP 502 (504 on timeout).
-
-The per-backend endpoints (`/apertium/translate`, `/libretranslate/translate`)
-take the same body minus the `translator` field.
+Language pairs depend on the chosen backend — discover them with
+`GET /languages?translator=<backend>`. `/translate` rejects unsupported pairs
+and other invalid request fields with HTTP 400; an upstream translation
+failure returns HTTP 502 (504 on timeout).
 
 ## Verifying the setup
 

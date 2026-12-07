@@ -30,11 +30,8 @@ describe('server', () => {
       expect(doc.openapi).toBe('3.0.3');
       expect(Object.keys(doc.paths).sort()).toEqual([
         '/',
-        '/apertium/languages',
-        '/apertium/translate',
         '/health',
-        '/libretranslate/languages',
-        '/libretranslate/translate',
+        '/languages',
         '/translate',
         '/translators'
       ]);
@@ -61,7 +58,7 @@ describe('server', () => {
   describe('body parsing', () => {
     it('returns 400 for a malformed JSON body', async () => {
       const fetchMock = vi.spyOn(globalThis, 'fetch');
-      const response = await postJson(baseUrl, '/apertium/translate', '{not json');
+      const response = await postJson(baseUrl, '/translate', '{not json');
 
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ error: 'Malformed JSON in request body' });
@@ -71,7 +68,7 @@ describe('server', () => {
     it('returns 500 for unexpected body-parser errors such as an oversized body', async () => {
       const fetchMock = vi.spyOn(globalThis, 'fetch');
       const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-      const response = await postJson(baseUrl, '/apertium/translate', { source: 'eng', target: 'spa', text: 'x'.repeat(200_000) });
+      const response = await postJson(baseUrl, '/translate', { source: 'eng', target: 'spa', text: 'x'.repeat(200_000) });
 
       expect(response.status).toBe(500);
       expect(await response.json()).toEqual({ error: 'Internal server error' });
