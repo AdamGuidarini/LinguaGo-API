@@ -57,8 +57,9 @@ const corsConfig = {
   },
   methods: ['GET', 'POST', 'OPTIONS'],
   allowedHeaders: config.corsAllowedHeaders,
-  // let extension JS read the rate-limit headers sent by express-rate-limit (draft-7)
-  exposedHeaders: ['RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset'],
+  // let extension JS read the rate-limit headers sent by express-rate-limit
+  // (draft-7) and the cache status of /translate and /languages responses
+  exposedHeaders: ['RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'X-Cache'],
   optionsSuccessStatus: 200
 };
 
