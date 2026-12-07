@@ -142,6 +142,10 @@ The app reads these environment variables (set in the pod files):
 | `LT_URL` | `http://localhost:5000` | LibreTranslate base URL |
 | `LT_KEY` | *(unset)* | LibreTranslate API key; only needed for key-protected instances. Set via env / `.env`, never committed |
 | `PORT` | `3000` | Port the Express server listens on |
+| `CACHE_ENABLED` | `false` | Enable the in-process response cache for `/translate` and `/languages` (responses then carry an `X-Cache: HIT|MISS` header) |
+| `CACHE_MAX_ENTRIES` | `1000` | Max cache entries before least-recently-used eviction |
+| `TRANSLATION_CACHE_TTL` | `300000` | TTL for cached translation results, in milliseconds |
+| `LANGUAGES_CACHE_TTL` | `3600000` | TTL for cached language lists, in milliseconds |
 
 See `.env.example` for a template. `.env` is gitignored — keep real keys there or in your shell environment only.
 

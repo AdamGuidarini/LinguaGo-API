@@ -87,6 +87,12 @@ export const apiDoc: OpenAPIV3.Document = {
         responses: {
           '200': {
             description: 'Supported languages and pairs',
+            headers: {
+              'X-Cache': {
+                description: 'Whether the response was served from the cache. Only present when CACHE_ENABLED=true',
+                schema: { type: 'string', enum: ['HIT', 'MISS'] }
+              }
+            },
             content: {
               'application/json': {
                 schema: {
@@ -139,6 +145,12 @@ export const apiDoc: OpenAPIV3.Document = {
         responses: {
           '200': {
             description: 'Translated successfully',
+            headers: {
+              'X-Cache': {
+                description: 'Whether the response was served from the cache. Only present when CACHE_ENABLED=true',
+                schema: { type: 'string', enum: ['HIT', 'MISS'] }
+              }
+            },
             content: {
               'application/json': {
                 schema: { $ref: '#/components/schemas/Translation' }

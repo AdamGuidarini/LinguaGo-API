@@ -75,5 +75,11 @@ export const config = {
   generalLimitWindow: intEnv('GENERAL_LIMIT_WINDOW', 15 * 60 * 1000), // 15 minute default
   generalRateLimit: intEnv('GENERAL_RATE_LIMIT', 100), // 100 non-translation requests (health and getLanguages are cheap)
   translationLimitWindow: intEnv('TRANSLATION_LIMIT_WINDOW', 60 * 1000), // 1 minute default
-  translationRateLimit: intEnv('TRANSLATION_RATE_LIMIT', 10) // 10 translation requests per minute per IP
+  translationRateLimit: intEnv('TRANSLATION_RATE_LIMIT', 10), // 10 translation requests per minute per IP
+  // In-process response cache (src/cache/), opt-in. When enabled, /translate
+  // results and /languages lists are cached per backend with these TTLs.
+  cacheEnabled: boolEnv('CACHE_ENABLED', false),
+  cacheMaxEntries: intEnv('CACHE_MAX_ENTRIES', 1000), // LRU eviction beyond this many entries
+  translationCacheTtl: intEnv('TRANSLATION_CACHE_TTL', 5 * 60 * 1000), // 5 minute default
+  languagesCacheTtl: intEnv('LANGUAGES_CACHE_TTL', 60 * 60 * 1000) // 1 hour default
 } as const;

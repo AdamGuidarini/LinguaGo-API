@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { isCachingTranslator } from '../cache/index.ts';
 import { HttpError, UpstreamError } from '../errors.ts';
 import type { ITranslation, ITranslator } from '../interfaces/global-transation-interfaces.ts';
 import { Transaltor } from '../interfaces/translator.ts';
@@ -45,7 +46,14 @@ export default function translate() {
         );
       }
 
-      res.json(await translator.translate(source, target, text));
+      if (isCachingTranslator(translator)) {
+        const { value, hit } = await translator.translateWithStatus(source, target, text);
+
+        res.setHeader('X-Cache', hit ? 'HIT' : 'MISS');
+        res.json(value);
+      } else {
+        res.json(await translator.translate(source, target, text));
+      }
     }],
   };
 }

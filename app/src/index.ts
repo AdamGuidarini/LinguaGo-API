@@ -40,18 +40,26 @@ const corsAllowedOrigins = new Set(
 
 const corsConfig = {
   origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
-    if (!origin) return callback(null, true);
-    if (corsAllowedOrigins.has('*')) return callback(null, true);
+    if (!origin) {
+      return callback(null, true);
+    }
+    if (corsAllowedOrigins.has('*')) {
+      return callback(null, true);
+    }
     if (config.corsAllowExtensionOrigins && /^(moz-extension):\/\//.test(origin)) {
       return callback(null, true);
     }
-    if (corsAllowedOrigins.has(origin)) return callback(null, true);
+    if (corsAllowedOrigins.has(origin)) {
+      return callback(null, true);
+    }
+
     return callback(null, false);
   },
   methods: ['GET', 'POST', 'OPTIONS'],
   allowedHeaders: config.corsAllowedHeaders,
-  // let extension JS read the rate-limit headers sent by express-rate-limit (draft-7)
-  exposedHeaders: ['RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset'],
+  // let extension JS read the rate-limit headers sent by express-rate-limit
+  // (draft-7) and the cache status of /translate and /languages responses
+  exposedHeaders: ['RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'X-Cache'],
   optionsSuccessStatus: 200
 };
 
@@ -124,6 +132,7 @@ app.use((_req: Request, res: Response) => {
 app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) {
     next(err);
+
     return;
   }
 
@@ -141,6 +150,7 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
 
   if (httpError) {
     res.status(httpError.status).json({ error: httpError.message });
+
     return;
   }
 
@@ -158,6 +168,7 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
     } else {
       res.status(502).json({ error: `${upstreamError.service} unavailable` });
     }
+
     return;
   }
 
@@ -172,12 +183,14 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
     res.status(validationError.status).json({
       error: validationError.errors[0]?.message ?? 'Invalid request'
     });
+
     return;
   }
 
   // body-parser rejects malformed JSON bodies with a SyntaxError carrying status 400
   if (err instanceof SyntaxError) {
     res.status(400).json({ error: 'Malformed JSON in request body' });
+
     return;
   }
 

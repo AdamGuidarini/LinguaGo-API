@@ -14,6 +14,14 @@ export default defineConfig({
         '@stylistic': stylistic
     },
     rules: {
+        // if/else/for/while/do-while always require curly braces
+        'curly': ['error', 'all'],
+        // a return statement is always preceded by a blank line (unless it is
+        // the first statement of a block, which the rule ignores)
+        '@stylistic/padding-line-between-statements': [
+            'error',
+            { blankLine: 'always', prev: '*', next: 'return' }
+        ],
         '@stylistic/quotes': ['error', 'single'],
         '@stylistic/semi': ['error', 'always'],
         '@stylistic/object-curly-spacing': ['error', 'always'],

@@ -20,6 +20,8 @@ spec:
           value: "1000000"
         - name: TRANSLATION_RATE_LIMIT
           value: "1000000"
+        - name: CACHE_ENABLED
+          value: true
       volumeMounts:
         - name: app-src
           mountPath: /app/src
