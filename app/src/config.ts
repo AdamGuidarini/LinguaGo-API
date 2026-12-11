@@ -81,5 +81,6 @@ export const config = {
   cacheEnabled: boolEnv('CACHE_ENABLED', false),
   cacheMaxEntries: intEnv('CACHE_MAX_ENTRIES', 1000), // LRU eviction beyond this many entries
   translationCacheTtl: intEnv('TRANSLATION_CACHE_TTL', 5 * 60 * 1000), // 5 minute default
-  languagesCacheTtl: intEnv('LANGUAGES_CACHE_TTL', 60 * 60 * 1000) // 1 hour default
+  languagesCacheTtl: intEnv('LANGUAGES_CACHE_TTL', 60 * 60 * 1000), // 1 hour default
+  logLevel: process.env.LOG_LEVEL ?? 'info'
 } as const;

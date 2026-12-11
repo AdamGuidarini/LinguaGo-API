@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { CacheValue, ICache } from '../interfaces/cache.ts';
+import { logger } from '../logger.ts';
 import type { ILanguage, ITranslation, ITranslator } from '../interfaces/global-transation-interfaces.ts';
 import type { Transaltor } from '../interfaces/translator.ts';
 
@@ -72,9 +73,12 @@ export class CachingTranslator implements ITranslator {
 
     // Keys are namespaced, so the stored shape is known per key.
     if (cached !== undefined) {
+      logger.debug({ key, translator: this.name }, 'Cache hit (languages)');
+
       return { value: cached as ILanguage[], hit: true };
     }
 
+    logger.debug({ key, translator: this.name }, 'Cache miss (languages)');
     const languages = await this.translator.getLanguages();
     await this.cache.set(key, languages, this.languagesTtlMs);
 
@@ -107,9 +111,12 @@ export class CachingTranslator implements ITranslator {
     const cached = await this.cache.get(key);
 
     if (cached !== undefined) {
+      logger.debug({ key, translator: this.name, source, target }, 'Cache hit (translate)');
+
       return { value: cached as ITranslation, hit: true };
     }
 
+    logger.debug({ key, translator: this.name, source, target }, 'Cache miss (translate)');
     const translation = await this.translator.translate(source, target, text);
     await this.cache.set(key, translation, this.translationTtlMs);
 

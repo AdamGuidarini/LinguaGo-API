@@ -5,9 +5,11 @@ import { initialize } from 'express-openapi';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { fileURLToPath } from 'node:url';
+import { pinoHttp } from 'pino-http';
 import swaggerUi from 'swagger-ui-express';
 import { config } from './config.ts';
 import { HttpError, UpstreamError } from './errors.ts';
+import { logger } from './logger.ts';
 import { apiDoc } from './openapi.ts';
 
 const app = express();
@@ -92,6 +94,14 @@ app.use(helmet({
 
 app.use(express.json({ limit: '10kb' }));
 
+app.use(pinoHttp({
+  logger,
+  autoLogging: {
+    ignore: (req) => req.path === '/health', // skip health probes
+  },
+  customProps: () => ({ service: 'linguago-api' }),
+}));
+
 /**
  * Interactive API docs (Swagger UI) at /docs. The machine-readable OpenAPI
  * document remains available as JSON at GET /api-docs for SDK codegen.
@@ -161,7 +171,12 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
       : null;
 
   if (upstreamError) {
-    console.error(`${upstreamError.service} request failed:`, upstreamError);
+    logger.error({
+      err: upstreamError,
+      service: upstreamError.service,
+      timeout: upstreamError.timeout,
+      upstreamStatus: upstreamError.upstreamStatus,
+    }, 'Upstream request failed');
 
     if (upstreamError.timeout) {
       res.status(504).json({ error: `${upstreamError.service} timed out` });
@@ -194,14 +209,19 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
     return;
   }
 
-  console.error('Unexpected error:', err);
+  logger.error({ err }, 'Unexpected error');
   res.status(500).json({ error: 'Internal server error' });
 });
 
 app.listen(PORT, () => {
-  console.log(`Server running at http://localhost:${PORT}`);
-  console.log(
-    `Rate limits — general: ${config.generalRateLimit} req / ${config.generalLimitWindow}ms per IP, ` +
-    `translation: ${config.translationRateLimit} req / ${config.translationLimitWindow}ms per IP`
+  logger.info({ port: PORT }, 'Server started');
+  logger.info(
+    {
+      generalRateLimit: config.generalRateLimit,
+      generalLimitWindow: config.generalLimitWindow,
+      translationRateLimit: config.translationRateLimit,
+      translationLimitWindow: config.translationLimitWindow,
+    },
+    'Rate limits configured'
   );
 });

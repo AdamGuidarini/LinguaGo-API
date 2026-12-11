@@ -1,4 +1,5 @@
 import { UpstreamError } from '../../errors.ts';
+import { logger } from '../../logger.ts';
 
 export class HttpClient {
   protected readonly baseUrl: string;
@@ -31,11 +32,18 @@ export class HttpClient {
 
   private async request<T>(path: string, init: RequestInit = {}, timeoutMs = this.timeoutMs): Promise<T> {
     const url = `${this.baseUrl}${path}`;
+    const start = performance.now();
     let r: Response;
 
     try {
       r = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
     } catch (error) {
+      logger.warn({
+        service: this.service,
+        method: init.method ?? 'GET',
+        url,
+        durationMs: Math.round(performance.now() - start),
+      }, 'Upstream request failed');
       if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
         throw new UpstreamError(`Request to ${url} timed out after ${timeoutMs}ms`, {
           service: this.service,
@@ -51,11 +59,27 @@ export class HttpClient {
     }
 
     if (!r.ok) {
+      logger.warn({
+        service: this.service,
+        method: init.method ?? 'GET',
+        url,
+        status: r.status,
+        durationMs: Math.round(performance.now() - start),
+      }, 'Upstream responded with error status');
+
       throw new UpstreamError(`${init.method ?? 'GET'} ${url} responded ${r.status}`, {
         service: this.service,
         upstreamStatus: r.status
       });
-    };
+    }
+
+    logger.debug({
+      service: this.service,
+      method: init.method ?? 'GET',
+      url,
+      status: r.status,
+      durationMs: Math.round(performance.now() - start),
+    }, 'Upstream request completed');
 
     try {
       return (await r.json()) as T;

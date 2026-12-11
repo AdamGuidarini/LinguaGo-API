@@ -1,5 +1,6 @@
 import type { Server } from 'node:http';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { logger } from '../logger.ts';
 import { postJson, startTestServer, stopTestServer } from '../test-utils.ts';
 
 describe('POST /translate', () => {
@@ -155,7 +156,7 @@ describe('POST /translate', () => {
 
   it('returns 502 when the chosen backend fails', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('unavailable', { status: 503 }));
-    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => logger);
     const response = await postUnified({ translator: 'libretranslate', source: 'en', target: 'es', text: 'hello' });
 
     expect(response.status).toBe(502);

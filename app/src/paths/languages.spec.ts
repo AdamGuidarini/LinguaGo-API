@@ -1,5 +1,6 @@
 import type { Server } from 'node:http';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { logger } from '../logger.ts';
 import { sendRequest, startTestServer, stopTestServer } from '../test-utils.ts';
 
 describe('GET /languages', () => {
@@ -77,7 +78,7 @@ describe('GET /languages', () => {
 
   it('returns 502 with a generic message when the backend fails, without leaking internals', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('unavailable', { status: 503 }));
-    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => logger);
     const response = await sendRequest(`${baseUrl}/languages?translator=libretranslate`);
 
     expect(response.status).toBe(502);
@@ -89,7 +90,7 @@ describe('GET /languages', () => {
 
   it('returns 504 when the backend times out', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new DOMException('The operation timed out', 'TimeoutError'));
-    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => logger);
     const response = await sendRequest(`${baseUrl}/languages?translator=apertium`);
 
     expect(response.status).toBe(504);
