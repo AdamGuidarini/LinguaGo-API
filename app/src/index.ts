@@ -72,6 +72,10 @@ const corsConfig = {
       return callback(null, true);
     }
 
+    // Not blocked (the browser can't read the response anyway), but an audit
+    // log should record which origins are being turned away.
+    logger.warn({ origin }, 'CORS origin not allowed');
+
     return callback(null, false);
   },
   methods: ['GET', 'POST', 'OPTIONS'],
@@ -138,9 +142,11 @@ await initialize({
 });
 
 /**
- * Invalid route handler
+ * Invalid route handler. 404s often indicate probing, so they get their own
+ * audit event in addition to the access-log line.
  */
-app.use((_req: Request, res: Response) => {
+app.use((req: Request, res: Response) => {
+  logger.warn({ method: req.method, path: req.path, ip: req.ip }, 'Not found');
   res.status(404).json({ error: 'Not found' });
 });
 
@@ -148,7 +154,7 @@ app.use((_req: Request, res: Response) => {
  * Central error handler. Express 5 forwards rejected promises from async
  * handlers here, so routes don't need their own try/catch.
  */
-app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) {
     next(err);
 
@@ -168,6 +174,12 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
       : null;
 
   if (httpError) {
+    // 4xx from route-level validation — audit-relevant (bad input, probing),
+    // and the message is safe to expose by contract.
+    logger.warn(
+      { status: httpError.status, method: req.method, path: req.path, ip: req.ip, error: httpError.message },
+      'Client error'
+    );
     res.status(httpError.status).json({ error: httpError.message });
 
     return;
@@ -204,6 +216,16 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
     Array.isArray((err as { errors?: unknown }).errors)
   ) {
     const validationError = err as { status: number; errors: { message?: string }[] };
+    logger.warn(
+      {
+        status: validationError.status,
+        method: req.method,
+        path: req.path,
+        ip: req.ip,
+        errors: validationError.errors.map((e) => e.message)
+      },
+      'Request validation failed'
+    );
     res.status(validationError.status).json({
       error: validationError.errors[0]?.message ?? 'Invalid request'
     });
@@ -213,6 +235,7 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
 
   // body-parser rejects malformed JSON bodies with a SyntaxError carrying status 400
   if (err instanceof SyntaxError) {
+    logger.warn({ method: req.method, path: req.path, ip: req.ip }, 'Malformed JSON in request body');
     res.status(400).json({ error: 'Malformed JSON in request body' });
 
     return;
@@ -222,15 +245,40 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
   res.status(500).json({ error: 'Internal server error' });
 });
 
+/**
+ * Last-resort crash logging: without these, an uncaught exception or
+ * unhandled rejection can kill the process with no log line at all.
+ * Exiting matches Node's default behavior for both; the log is the addition.
+ */
+process.on('uncaughtException', (err) => {
+  logger.fatal({ err }, 'Uncaught exception');
+  process.exit(1);
+});
+process.on('unhandledRejection', (reason) => {
+  logger.fatal({ err: reason }, 'Unhandled rejection');
+  process.exit(1);
+});
+
 app.listen(PORT, () => {
-  logger.info({ port: PORT }, 'Server started');
+  // Effective config at startup, so log-based auditing can detect config drift.
+  // Never log secret values — LT_KEY is reported as configured-or-not only.
   logger.info(
     {
+      port: PORT,
+      logLevel: config.logLevel,
       generalRateLimit: config.generalRateLimit,
       generalLimitWindow: config.generalLimitWindow,
       translationRateLimit: config.translationRateLimit,
       translationLimitWindow: config.translationLimitWindow,
+      cacheEnabled: config.cacheEnabled,
+      cacheMaxEntries: config.cacheMaxEntries,
+      translationCacheTtl: config.translationCacheTtl,
+      languagesCacheTtl: config.languagesCacheTtl,
+      corsDomain: config.corsDomain,
+      corsAllowedOrigins: config.corsAllowedOrigins,
+      corsAllowExtensionOrigins: config.corsAllowExtensionOrigins,
+      ltKeyConfigured: Boolean(config.ltKey),
     },
-    'Rate limits configured'
+    'Server started'
   );
 });
