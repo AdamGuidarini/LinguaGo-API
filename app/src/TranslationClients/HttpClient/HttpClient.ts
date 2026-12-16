@@ -1,6 +1,25 @@
 import { UpstreamError } from '../../errors.ts';
 import { logger } from '../../logger.ts';
 
+/**
+ * Returns the request URL with content-bearing query params removed. Apertium
+ * sends the text to translate as `q`, so the raw URL must never reach logs or
+ * error messages — an audit trail must not contain user content.
+ * @param url The full request URL
+ * @returns The URL with the `q` query param stripped (or the input if unparseable)
+ */
+function redactedUrl(url: string): string {
+  try {
+    const u = new URL(url);
+
+    u.searchParams.delete('q');
+
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
 export class HttpClient {
   protected readonly baseUrl: string;
   private readonly timeoutMs: number;
@@ -32,6 +51,8 @@ export class HttpClient {
 
   private async request<T>(path: string, init: RequestInit = {}, timeoutMs = this.timeoutMs): Promise<T> {
     const url = `${this.baseUrl}${path}`;
+    // Never log or embed the raw URL: query params can carry user content (Apertium's `q`)
+    const logUrl = redactedUrl(url);
     const start = performance.now();
     let r: Response;
 
@@ -41,11 +62,11 @@ export class HttpClient {
       logger.warn({
         service: this.service,
         method: init.method ?? 'GET',
-        url,
+        url: logUrl,
         durationMs: Math.round(performance.now() - start),
       }, 'Upstream request failed');
       if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
-        throw new UpstreamError(`Request to ${url} timed out after ${timeoutMs}ms`, {
+        throw new UpstreamError(`Request to ${logUrl} timed out after ${timeoutMs}ms`, {
           service: this.service,
           timeout: true,
           cause: error
@@ -62,12 +83,12 @@ export class HttpClient {
       logger.warn({
         service: this.service,
         method: init.method ?? 'GET',
-        url,
+        url: logUrl,
         status: r.status,
         durationMs: Math.round(performance.now() - start),
       }, 'Upstream responded with error status');
 
-      throw new UpstreamError(`${init.method ?? 'GET'} ${url} responded ${r.status}`, {
+      throw new UpstreamError(`${init.method ?? 'GET'} ${logUrl} responded ${r.status}`, {
         service: this.service,
         upstreamStatus: r.status
       });
@@ -76,7 +97,7 @@ export class HttpClient {
     logger.debug({
       service: this.service,
       method: init.method ?? 'GET',
-      url,
+      url: logUrl,
       status: r.status,
       durationMs: Math.round(performance.now() - start),
     }, 'Upstream request completed');
@@ -84,7 +105,7 @@ export class HttpClient {
     try {
       return (await r.json()) as T;
     } catch (error) {
-      throw new UpstreamError(`Invalid JSON in response from ${url}`, {
+      throw new UpstreamError(`Invalid JSON in response from ${logUrl}`, {
         service: this.service,
         cause: error
       });

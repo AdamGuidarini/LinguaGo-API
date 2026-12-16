@@ -11,9 +11,25 @@ import { config } from './config.ts';
 import { HttpError, UpstreamError } from './errors.ts';
 import { logger } from './logger.ts';
 import { apiDoc } from './openapi.ts';
+import { rateLimitExceededHandler } from './rate-limiters.ts';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+
+/**
+ * Access logging. Registered FIRST so every request gets a log line and a
+ * request id — including ones rejected downstream by the rate limiter (429)
+ * or the body parser (400), which would otherwise never be logged at all.
+ * Sensitive inbound headers are redacted so credentials never reach the log.
+ */
+app.use(pinoHttp({
+  logger,
+  autoLogging: {
+    ignore: (req) => req.path === '/health', // skip health probes
+  },
+  customProps: () => ({ service: 'linguago-api' }),
+  redact: ['req.headers.authorization', 'req.headers.cookie'],
+}));
 
 // General limiter for all routes: 100 requests per 15 minutes per IP
 const generalLimiter = rateLimit({
@@ -23,7 +39,8 @@ const generalLimiter = rateLimit({
   legacyHeaders: false,
   // keep health probes and CORS preflights unthrottled
   skip: (req) => req.path === '/health' || req.method === 'OPTIONS',
-  message: { error: 'Too many requests, please try again later.' }
+  message: { error: 'Too many requests, please try again later.' },
+  handler: rateLimitExceededHandler('general')
 });
 
 /**
@@ -93,14 +110,6 @@ app.use(helmet({
 }));
 
 app.use(express.json({ limit: '10kb' }));
-
-app.use(pinoHttp({
-  logger,
-  autoLogging: {
-    ignore: (req) => req.path === '/health', // skip health probes
-  },
-  customProps: () => ({ service: 'linguago-api' }),
-}));
 
 /**
  * Interactive API docs (Swagger UI) at /docs. The machine-readable OpenAPI
