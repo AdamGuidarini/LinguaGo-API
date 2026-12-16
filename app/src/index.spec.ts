@@ -1,5 +1,6 @@
 import type { Server } from 'node:http';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { logger } from './logger.ts';
 import { postJson, sendRequest, startTestServer, stopTestServer } from './test-utils.ts';
 
 // App-level behavior that spans routes: 404 handling and body-parser errors.
@@ -67,7 +68,7 @@ describe('server', () => {
 
     it('returns 500 for unexpected body-parser errors such as an oversized body', async () => {
       const fetchMock = vi.spyOn(globalThis, 'fetch');
-      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const log = vi.spyOn(logger, 'error').mockImplementation(() => logger);
       const response = await postJson(baseUrl, '/translate', { source: 'eng', target: 'spa', text: 'x'.repeat(200_000) });
 
       expect(response.status).toBe(500);

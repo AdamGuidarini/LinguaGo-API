@@ -52,3 +52,6 @@ spec:
       hostPath:
         path: ./app/src
         type: Directory
+    - name: lt-data
+      persistentVolumeClaim:
+        claimName: lt-data
