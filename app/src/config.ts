@@ -71,7 +71,7 @@ export const config = {
   // Allow browser-extension origins (moz-extension://<uuid>, chrome-extension://<id>).
   // The extension UUID is random per install, so these can only be allowed by scheme.
   corsAllowExtensionOrigins: boolEnv('CORS_ALLOW_EXTENSION_ORIGINS', true),
-  corsAllowedHeaders: corsAllowedHeadersEnv.length > 0 ? corsAllowedHeadersEnv : ['Content-Type'],
+  corsAllowedHeaders: corsAllowedHeadersEnv.length > 0 ? corsAllowedHeadersEnv : ['Content-Type', 'X-API-Key'],
   generalLimitWindow: intEnv('GENERAL_LIMIT_WINDOW', 15 * 60 * 1000), // 15 minute default
   generalRateLimit: intEnv('GENERAL_RATE_LIMIT', 100), // 100 non-translation requests (health and getLanguages are cheap)
   translationLimitWindow: intEnv('TRANSLATION_LIMIT_WINDOW', 60 * 1000), // 1 minute default
@@ -82,5 +82,6 @@ export const config = {
   cacheMaxEntries: intEnv('CACHE_MAX_ENTRIES', 1000), // LRU eviction beyond this many entries
   translationCacheTtl: intEnv('TRANSLATION_CACHE_TTL', 5 * 60 * 1000), // 5 minute default
   languagesCacheTtl: intEnv('LANGUAGES_CACHE_TTL', 60 * 60 * 1000), // 1 hour default
-  logLevel: process.env.LOG_LEVEL ?? 'info'
+  logLevel: process.env.LOG_LEVEL ?? 'info',
+  apiKeys: listEnv('API_KEYS')
 } as const;
