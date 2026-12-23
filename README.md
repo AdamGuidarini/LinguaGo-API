@@ -146,6 +146,7 @@ The app reads these environment variables (set in the pod files):
 | `CACHE_MAX_ENTRIES` | `1000` | Max cache entries before least-recently-used eviction |
 | `TRANSLATION_CACHE_TTL` | `300000` | TTL for cached translation results, in milliseconds |
 | `LANGUAGES_CACHE_TTL` | `3600000` | TTL for cached language lists, in milliseconds |
+| `API_KEYS` | *(unset)* | Comma-separated keys accepted in the `X-API-Key` header; unset/empty disables the guard. Generate with `openssl rand -hex 32`. Keep real keys in `.env` or a secret — never in the committed pod files |
 
 See `.env.example` for a template. `.env` is gitignored — keep real keys there or in your shell environment only.
 
@@ -160,6 +161,8 @@ Memory limits for each container are set in `pod.yaml` under `resources.limits.m
 | `GET /translators` | List available translation backends (`apertium`, `libretranslate`) |
 | `POST /translate` | Translate — routes to the backend named in `translator` |
 | `GET /languages?translator=apertium` | Languages and pairs supported by a backend |
+
+When `API_KEYS` is set, every endpoint except `GET /health`, `GET /api-docs` and `/docs` requires the `X-API-Key` header; requests without a valid key get `401` with `{ "error": "Missing or invalid API key" }`. For dev, pass a key through with `make dev API_KEYS=<key>`.
 
 ### API documentation
 

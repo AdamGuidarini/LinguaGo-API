@@ -3,6 +3,8 @@
 POD := linguago-api
 APY_URL := http://localhost:2737
 LT_URL  := http://localhost:5000
+# Optional API key guard for dev: make dev API_KEYS=<key>. Empty disables it.
+API_KEYS ?=
 
 build: build-lt
 	podman build -t linguago-api -f app/Containerfile app
@@ -33,6 +35,7 @@ dev: dev-build build-lt
 	podman run -d --pod $(POD) --name $(POD)-app \
 	  -e APY_URL=$(APY_URL) \
 	  -e LT_URL=$(LT_URL) \
+	  -e API_KEYS=$(API_KEYS) \
 		-e LC_ALL=C \
 	  -v $(CURDIR)/app/src:/app/src:Z \
 	  localhost/linguago-api-dev:latest

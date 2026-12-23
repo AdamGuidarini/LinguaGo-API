@@ -12,8 +12,10 @@ export interface TestServer {
  * Boots the real app (src/index.ts) on an ephemeral port with upstream URLs
  * pointed at fake hosts and rate limits effectively disabled. Each spec file
  * runs in its own isolated module registry, so every file gets a fresh server.
+ * @param extraEnv Extra env vars stubbed before the app module loads, e.g.
+ * { API_KEYS: 'test-key' } to opt in to the API key guard for one spec file.
  */
-export async function startTestServer(): Promise<TestServer> {
+export async function startTestServer(extraEnv: Record<string, string> = {}): Promise<TestServer> {
   vi.stubEnv('APY_URL', 'http://apertium.test');
   vi.stubEnv('LT_URL', 'http://libretranslate.test');
   vi.stubEnv('LT_KEY', 'test-key');
@@ -21,6 +23,12 @@ export async function startTestServer(): Promise<TestServer> {
   // requests per minute than the production limit allows
   vi.stubEnv('GENERAL_RATE_LIMIT', '1000000');
   vi.stubEnv('TRANSLATION_RATE_LIMIT', '1000000');
+  // Keep the API key guard disabled unless a spec opts in via extraEnv, so an
+  // API_KEYS exported in the developer's shell cannot 401 the whole suite.
+  vi.stubEnv('API_KEYS', '');
+  for (const [name, value] of Object.entries(extraEnv)) {
+    vi.stubEnv(name, value);
+  }
 
   let server!: Server;
   vi.spyOn(express.application, 'listen').mockImplementation(function (this: express.Application) {
