@@ -17,6 +17,7 @@ export const apiDoc: OpenAPIV3.Document = {
     license: { name: 'GPL-3.0-only' },
   },
   servers: [{ url: '/' }],
+  security: [{ ApiKeyAuth: [] }],
   tags: [
     { name: 'meta', description: 'Service metadata and health' },
     { name: 'translators', description: 'Translation backends' },
@@ -52,6 +53,7 @@ export const apiDoc: OpenAPIV3.Document = {
         operationId: 'health',
         tags: ['meta'],
         summary: 'Basic API health check',
+        security: [],
         responses: {
           '200': {
             description: 'API is up and running',
@@ -165,6 +167,14 @@ export const apiDoc: OpenAPIV3.Document = {
     },
   },
   components: {
+    securitySchemes: {
+      ApiKeyAuth: {
+        type: 'apiKey',
+        in: 'header',
+        name: 'X-API-Key',
+        description: 'Shared API key, sent on every request except /health and /docs.'
+      }
+    },
     schemas: {
       Translator: {
         type: 'string',

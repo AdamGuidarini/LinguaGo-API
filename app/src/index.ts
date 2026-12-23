@@ -12,6 +12,7 @@ import { HttpError, UpstreamError } from './errors.ts';
 import { logger } from './logger.ts';
 import { apiDoc } from './openapi.ts';
 import { rateLimitExceededHandler } from './rate-limiters.ts';
+import { apiKeyGuard } from './api-key.ts';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -28,7 +29,7 @@ app.use(pinoHttp({
     ignore: (req) => req.path === '/health', // skip health probes
   },
   customProps: () => ({ service: 'linguago-api' }),
-  redact: ['req.headers.authorization', 'req.headers.cookie'],
+  redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers.x-api-key'],
 }));
 
 // General limiter for all routes: 100 requests per 15 minutes per IP
@@ -88,6 +89,7 @@ const corsConfig = {
 
 app.use(generalLimiter);
 app.use(cors(corsConfig));
+app.use(apiKeyGuard);
 
 /**
  * Security headers. The API itself is a pure JSON API consumed by a browser
@@ -278,6 +280,7 @@ app.listen(PORT, () => {
       corsAllowedOrigins: config.corsAllowedOrigins,
       corsAllowExtensionOrigins: config.corsAllowExtensionOrigins,
       ltKeyConfigured: Boolean(config.ltKey),
+      apiKeyGuardEnabled: config.apiKeys.length > 0
     },
     'Server started'
   );
