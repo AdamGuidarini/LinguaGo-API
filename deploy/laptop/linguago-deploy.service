@@ -1,0 +1,6 @@
+[Unit]
+Description=LinguaGo pull-based deploy agent (runs deploy.sh once)
+
+[Service]
+Type=oneshot
+ExecStart=%h/linguago-src/deploy/laptop/deploy.sh
