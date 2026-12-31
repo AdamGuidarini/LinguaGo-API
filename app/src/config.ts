@@ -61,6 +61,13 @@ const corsAllowedHeadersEnv = listEnv('CORS_ALLOWED_HEADERS');
 
 export const config = {
   port: Number(process.env.PORT) || 3000,
+  // Reverse-proxy trust, opt-in. Unset (default) = the app is directly exposed
+  // and X-Forwarded-For is ignored, so direct clients cannot spoof their IP to
+  // bypass rate limits. Set TRUST_PROXY=1 when exactly one proxy (e.g.
+  // cloudflared) fronts the app; req.ip and the rate limiters then use the real
+  // client IP. Must be a positive hop count — 'true' (trust every hop) is
+  // rejected by intEnv, since that would be spoofable.
+  trustProxy: process.env.TRUST_PROXY ? intEnv('TRUST_PROXY', 1) : undefined,
   apyUrl: requireEnv('APY_URL'),
   ltUrl: requireEnv('LT_URL'),
   ltKey: process.env.LT_KEY,
