@@ -19,6 +19,8 @@ spec:
           value: http://localhost:5000
         - name: API_KEYS
           value: __API_KEYS__
+        - name: TRUST_PROXY
+          value: "1"   # one proxy hop (cloudflared) in front — real client IPs for rate limiting
     - name: apy
       image: localhost/linguago-apy:latest
       resources:

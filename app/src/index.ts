@@ -17,6 +17,13 @@ import { apiKeyGuard } from './api-key.ts';
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+// Applied before any middleware: req.ip (access logs, audit events, rate
+// limiters) must see the real client IP when a reverse proxy fronts the app.
+// Opt-in via TRUST_PROXY — see config.ts for why it is off by default.
+if (config.trustProxy !== undefined) {
+  app.set('trust proxy', config.trustProxy);
+}
+
 /**
  * Access logging. Registered FIRST so every request gets a log line and a
  * request id — including ones rejected downstream by the rate limiter (429)
@@ -267,6 +274,7 @@ app.listen(PORT, () => {
   logger.info(
     {
       port: PORT,
+      trustProxy: config.trustProxy ?? 'off',
       logLevel: config.logLevel,
       generalRateLimit: config.generalRateLimit,
       generalLimitWindow: config.generalLimitWindow,
