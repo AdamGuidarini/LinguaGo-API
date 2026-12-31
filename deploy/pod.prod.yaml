@@ -1,5 +1,5 @@
 # Production pod manifest — deployed to the laptop by the Deploy workflow.
-# Placeholders (__TAG__, __API_KEYS__) are substituted during deploy;
+# Placeholders (__IMAGE__, __TAG__, __API_KEYS__) are substituted during deploy;
 # never put real secrets in this file. Laptop-local copy lives at ~/linguago/pod.prod.yaml.
 apiVersion: v1
 kind: Pod
@@ -8,7 +8,7 @@ metadata:
 spec:
   containers:
     - name: app
-      image: ghcr.io/adamguciarini/linguago-api:__TAG__
+      image: __IMAGE__:__TAG__
       ports:
         - containerPort: 3000
           hostPort: 3000
