@@ -1,0 +1,38 @@
+# Production pod manifest — deployed to the laptop by the Deploy workflow.
+# Placeholders (__TAG__, __API_KEYS__) are substituted during deploy;
+# never put real secrets in this file. Laptop-local copy lives at ~/linguago/pod.prod.yaml.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: linguago-api
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/adamguciarini/linguago-api:__TAG__
+      ports:
+        - containerPort: 3000
+          hostPort: 3000
+      env:
+        - name: APY_URL
+          value: http://localhost:2737
+        - name: LT_URL
+          value: http://localhost:5000
+        - name: API_KEYS
+          value: __API_KEYS__
+    - name: apy
+      image: localhost/linguago-apy:latest
+      resources:
+        limits:
+          memory: 2Gi
+    - name: lt
+      image: localhost/linguago-lt:latest
+      resources:
+        limits:
+          memory: 8Gi
+      volumeMounts:
+        - name: lt-data
+          mountPath: /home/libretranslate/.local
+  volumes:
+    - name: lt-data
+      persistentVolumeClaim:
+        claimName: lt-data
