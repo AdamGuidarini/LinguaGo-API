@@ -1,9 +1,11 @@
 [Unit]
-Description=Poll GHCR for a new LinguaGo app image every 2 minutes
+Description=Poll GHCR for a new LinguaGo app image
 
 [Timer]
 OnBootSec=1min
-OnUnitActiveSec=2min
+# Fire 2 minutes after the previous run FINISHES (not starts), so a slow
+# run (e.g. a big image pull) can never overlap the next one.
+OnUnitInactiveSec=2min
 Persistent=true
 
 [Install]
