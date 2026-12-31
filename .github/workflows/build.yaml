@@ -26,6 +26,7 @@ jobs:
         with:
           node-version: 22
           cache: yarn
+          cache-dependency-path: app/yarn.lock   # lockfile lives in app/, not repo root
       - run: yarn install --frozen-lockfile
         working-directory: app
       - run: yarn build
