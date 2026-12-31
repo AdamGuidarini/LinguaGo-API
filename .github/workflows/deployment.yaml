@@ -46,6 +46,7 @@ jobs:
             type=raw,value=${{ inputs.tag }}
       - uses: docker/build-push-action@v6
         with:
+          context: app                  # Containerfile COPY paths are relative to app/ (same as the Makefile's `podman build -f app/Containerfile app`)
           file: app/Containerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
