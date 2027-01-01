@@ -3,7 +3,7 @@ name: Deploy
 
 # Pull-based deployment model:
 #   this workflow only BUILDS and PUSHES the app image to GHCR.
-#   The laptop runs a systemd user timer (deploy/laptop/) that polls GHCR,
+#   The host runs a systemd user timer (deploy/host/) that polls GHCR,
 #   pulls the new image, re-renders deploy/pod.prod.yaml from the repo,
 #   and restarts the pod. No inbound SSH or port-forwarding needed.
 #   Trigger manually: Actions -> Deploy -> Run workflow.
