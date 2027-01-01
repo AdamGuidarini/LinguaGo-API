@@ -8,4 +8,4 @@ Type=oneshot
 # oneshot exits — the pod dies seconds after every deploy. KillMode=none
 # leaves container lifecycle to podman/conmon, which is what we want.
 KillMode=none
-ExecStart=%h/linguago-src/deploy/laptop/deploy.sh
+ExecStart=%h/linguago-src/deploy/host/deploy.sh

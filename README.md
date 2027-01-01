@@ -2,6 +2,10 @@
 
 A simple API for LinguaGo, managing its translators all in one place.
 
+The public instance runs at **https://linguago.app**, deployed by the pull-based pipeline described in [Deployment (CI/CD)](#deployment-cicd).
+
+This repo is the server side; the client is the companion [LinguaGo browser extension](https://github.com/AdamGuidarini/LinguaGo) for Firefox. The API's CORS config allows browser-extension origins by default (`CORS_ALLOW_EXTENSION_ORIGINS`), which is what lets the extension call it directly from the browser.
+
 It runs as a single Podman pod with three containers:
 
 | Container | Purpose | Port (pod-local) |
@@ -27,7 +31,12 @@ LinguaGo-Server/
 │   └── Containerfile
 ├── lt/
 │   └── Containerfile        # official LibreTranslate image + all Argos models baked in
-├── pod.yaml                 # production-style pod
+├── .github/
+│   └── workflows/           # Build + Deploy workflows (manual workflow_dispatch)
+├── deploy/
+│   ├── pod.prod.yaml        # pod spec for the deployed host (placeholders rendered at deploy time)
+│   └── laptop/              # host deploy agent: deploy.sh, systemd units, deploy.env example
+├── pod.yaml                 # production-style pod (local `make up`)
 ├── pod.dev.yaml             # dev pod (bind-mounts app/src)
 ├── Makefile
 └── README.md
@@ -98,6 +107,82 @@ podman build -t linguago-apy -f apy/Containerfile apy
 podman kube play --replace pod.yaml
 ```
 
+## Deployment (CI/CD)
+
+The public API is deployed by a **pull-based** pipeline — no inbound SSH, no port forwarding, nothing running on your dev machine:
+
+```
+Actions → "Deploy" workflow (manual run)
+  → builds app/Containerfile, pushes to GHCR (:latest + :sha-<commit>)
+  → the host runs deploy/host/deploy.sh on a systemd user timer (every ~2 min):
+      git pull (manifest + script self-update from main)
+      → podman pull :latest
+      → if the image digest, config, or pod state changed:
+          render deploy/pod.prod.yaml → podman kube play --replace → curl /health
+  → cloudflared (host service) publishes https://linguago.app → http://localhost:3000
+```
+
+### Deploying
+
+1. **Actions → Deploy → Run workflow** (optional `tag` input, default `latest`).
+2. Within ~2 minutes the host pulls the new image and restarts the pod.
+3. Verify: `curl https://linguago.app/health` → `ok`.
+
+The **Build** workflow (also manual) runs install + `tsc` + vitest without pushing anything.
+
+### Where configuration lives
+
+| What | Where | Notes |
+|---|---|---|
+| Pod spec (images, ports, env structure) | `deploy/pod.prod.yaml` in this repo | `__IMAGE__` / `__TAG__` / `__API_KEYS__` placeholders rendered at deploy time; changes go through PRs |
+| Deploy agent + systemd units | `deploy/host/` in this repo | runs on the host; the script self-updates via `git pull`, unit files are copied once (see below) |
+| Secrets (`API_KEYS`), `IMAGE_REPO`, `TAG` | `~/linguago/deploy.env` **on the host** | never in git or GitHub; sourced by the agent on every run |
+| Rendered manifest | `~/linguago/pod.prod.yaml` on the host | regenerated every run, `chmod 600` |
+| Public hostname + TLS | Cloudflare dashboard (tunnel) | published application `linguago.app → http://localhost:3000`; TLS terminated at Cloudflare's edge |
+
+### Host one-time setup
+
+Documented for rebuilds (already done on the current host):
+
+```bash
+git clone https://github.com/AdamGuidarini/LinguaGo-API.git ~/linguago-src
+mkdir -p ~/linguago ~/.config/systemd/user
+cp ~/linguago-src/deploy/host/deploy.env.example ~/linguago/deploy.env   # then edit API_KEYS
+cp ~/linguago-src/deploy/host/linguago-deploy.{service,timer} ~/.config/systemd/user/
+sudo loginctl enable-linger "$USER"                 # user timer survives logout/reboot
+systemctl --user daemon-reload
+systemctl --user enable --now linguago-deploy.timer
+
+# backend images, built once as the SAME user that runs the pod (rootless
+# podman image stores are per-user):
+podman build -t linguago-apy -f apy/Containerfile apy
+podman build -t linguago-lt  -f lt/Containerfile lt     # slow: downloads all models
+
+# public hostname: cloudflared on the host, outside the pod:
+sudo cloudflared service install <token from the Cloudflare dashboard>
+```
+
+After merging changes to `deploy/host/*.service|*.timer`, re-copy the unit files and `systemctl --user daemon-reload` — the script itself updates automatically via `git pull`.
+
+### Rotating API keys (zero downtime)
+
+1. Edit `~/linguago/deploy.env` on the host: **add** the new key to `API_KEYS` (comma-separated), keep the old one.
+2. Wait ~2 minutes — the agent detects the config change and redeploys.
+3. Confirm the new key works, then remove the old key and wait for the next redeploy.
+
+### Operations cheat sheet (on the host)
+
+| Task | Command |
+|---|---|
+| Watch the deploy agent | `journalctl -u linguago-deploy.service -f` |
+| Force a deploy check now | `systemctl --user start linguago-deploy.service` |
+| Timer status | `systemctl --user list-timers \| grep linguago` |
+| Pod status / logs | `podman pod ps` · `podman pod logs -f linguago-api` |
+| Tunnel logs | `sudo journalctl -u cloudflared -f` |
+| Public health check | `curl https://linguago.app/health` |
+
+Two host-level invariants (also documented in the unit/script comments): the deploy service needs `KillMode=none` or systemd kills the pod's containers when the oneshot exits, and the agent must not use fd-based locks (`flock`) — container processes inherit open fds and would hold the lock forever, deadlocking the agent.
+
 ## Commands
 
 | Command | Description |
@@ -142,11 +227,12 @@ The app reads these environment variables (set in the pod files):
 | `LT_URL` | `http://localhost:5000` | LibreTranslate base URL |
 | `LT_KEY` | *(unset)* | LibreTranslate API key; only needed for key-protected instances. Set via env / `.env`, never committed |
 | `PORT` | `3000` | Port the Express server listens on |
+| `TRUST_PROXY` | `1` in `deploy/pod.prod.yaml`; unset elsewhere | Proxy hops to trust so `req.ip` and rate limiting use the real client IP (Cloudflare Tunnel in prod). Unset = direct exposure, the safe default |
 | `CACHE_ENABLED` | `false` | Enable the in-process response cache for `/translate` and `/languages` (responses then carry an `X-Cache: HIT|MISS` header) |
 | `CACHE_MAX_ENTRIES` | `1000` | Max cache entries before least-recently-used eviction |
 | `TRANSLATION_CACHE_TTL` | `300000` | TTL for cached translation results, in milliseconds |
 | `LANGUAGES_CACHE_TTL` | `3600000` | TTL for cached language lists, in milliseconds |
-| `API_KEYS` | *(unset)* | Comma-separated keys accepted in the `X-API-Key` header; unset/empty disables the guard. Generate with `openssl rand -hex 32`. Keep real keys in `.env` or a secret — never in the committed pod files |
+| `API_KEYS` | *(unset)* | Comma-separated keys accepted in the `X-API-Key` header; unset/empty disables the guard. Generate with `openssl rand -hex 32`. Keep real keys out of committed files — on the deployed host they live in `~/linguago/deploy.env` |
 
 See `.env.example` for a template. `.env` is gitignored — keep real keys there or in your shell environment only.
 

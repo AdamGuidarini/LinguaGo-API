@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Pull-based deploy agent for the LinguaGo laptop.
+# Pull-based deploy agent for the LinguaGo host.
 # Runs from a systemd USER timer (see linguago-deploy.timer in this dir).
 # Polls GHCR for a new image; redeploys when the image, the config, or the
 # pod state changed. Logs: journalctl -u linguago-deploy.service (system journal).
 set -euo pipefail
 
 SRC="$HOME/linguago-src"                 # clone of the repo (main branch)
-ENV_FILE="$HOME/linguago/deploy.env"     # laptop-local: IMAGE_REPO, TAG, API_KEYS
+ENV_FILE="$HOME/linguago/deploy.env"     # host-local: IMAGE_REPO, TAG, API_KEYS
 WORK="$HOME/linguago"
 MANIFEST="$WORK/pod.prod.yaml"
 
