@@ -4,6 +4,8 @@ A simple API for LinguaGo, managing its translators all in one place.
 
 The public instance runs at **https://linguago.app**, deployed by the pull-based pipeline described in [Deployment (CI/CD)](#deployment-cicd).
 
+This repo is the server side; the client is the companion [LinguaGo browser extension](https://github.com/AdamGuidarini/LinguaGo) for Firefox. The API's CORS config allows browser-extension origins by default (`CORS_ALLOW_EXTENSION_ORIGINS`), which is what lets the extension call it directly from the browser.
+
 It runs as a single Podman pod with three containers:
 
 | Container | Purpose | Port (pod-local) |
