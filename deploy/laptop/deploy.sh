@@ -12,10 +12,12 @@ MANIFEST="$WORK/pod.prod.yaml"
 
 mkdir -p "$WORK"
 
-# Prevent concurrent runs (a manual start overlapping the timer, or a slow
-# run overlapping the next tick): skip if another run holds the lock.
-exec 9>"$WORK/.deploy.lock"
-flock -n 9 || { echo "another deploy run is in progress — skipping"; exit 0; }
+# Concurrency is handled by systemd itself: a unit never runs two ExecStarts
+# at once, so timer ticks and manual `systemctl --user start` are serialized.
+# Do NOT add an fd-based lock (flock) here: processes spawned by
+# `podman kube play` (conmon, rootlessport) inherit open file descriptors, so
+# they would keep holding the lock after this script exits — every later run
+# would skip and the agent would deadlock itself after its first deploy.
 
 # shellcheck disable=SC1090
 source "$ENV_FILE"                       # provides IMAGE_REPO, TAG, API_KEYS
